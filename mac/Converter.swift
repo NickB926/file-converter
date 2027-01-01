@@ -37,7 +37,9 @@ final class Converter {
 
     private static func findFfmpeg() -> URL? {
         // Apps opened from Finder don't see the shell's PATH, so look in the usual places too.
-        var dirs = [Bundle.main.bundleURL.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
+        // Homebrew keeps ffmpeg-full apart; prefer it, as plain ffmpeg lacks the WebP, AVIF and OGG encoders.
+        var dirs = [Bundle.main.bundleURL.deletingLastPathComponent().path, "/opt/homebrew/opt/ffmpeg-full/bin",
+                    "/usr/local/opt/ffmpeg-full/bin", "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"]
         dirs += (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
         if ProcessInfo.processInfo.environment["FILECONVERTER_NO_FFMPEG"] != nil { return nil }
         return dirs.filter { $0.hasPrefix("/") }.map { URL(fileURLWithPath: $0).appendingPathComponent("ffmpeg") }
@@ -289,6 +291,9 @@ final class Converter {
             let text = line.trimmingCharacters(in: .whitespaces)
             if !text.isEmpty { last = text }
             if line.contains("matches no streams") { reason = "This file has no matching audio or video" }
+            if line.contains("Unknown encoder") || line.contains("Encoder not found") || line.contains("Option not found") {
+                reason = "Your ffmpeg can't make \(output.pathExtension.uppercased()); install ffmpeg-full"
+            }
             guard let m = time.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { return }
             let part = (1...4).map { String(line[Range(m.range(at: $0), in: line)!]) }
             let seconds = Double(part[1])! * 3600 + Double(part[2])! * 60 + Double(part[3])!

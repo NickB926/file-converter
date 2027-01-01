@@ -265,7 +265,7 @@ struct ContentView: View {
             }
             .disabled(model.busy)
             if model.converter.ffmpeg == nil {
-                Text("WebP/AVIF output, audio and video need ffmpeg. Put ffmpeg next to this app, or install it with Homebrew, then reopen the app.")
+                Text("WebP/AVIF output, audio and video need ffmpeg. Install it with Homebrew (brew install ffmpeg-full) or put ffmpeg next to this app, then reopen the app.")
                     .foregroundColor(.orange).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack(spacing: 14) {

@@ -70,5 +70,5 @@ wait $tour || fail "the window test crashed or hung"
 kill $guard 2>/dev/null
 for s in 1-empty 2-formats 3-search 4-converted; do [ -s "$out/screenshots/$s.png" ] || fail "no screenshot $s"; done
 
-rm -rf "$out/back"
+rm -rf "$out/back" "$out/screenshots/converted"
 [ $bad = 0 ] && echo "All Mac checks passed" || { echo "Some Mac checks failed"; exit 1; }

@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 after(1) {
                     shot("3-search")
                     self.model.choose("png")
-                    self.model.folder = folder
+                    self.model.folder = folder.appendingPathComponent("converted")
                     self.model.finished = { after(1) { shot("4-converted"); print(self.model.summary); NSApp.terminate(nil) } }
                     after(1) { self.model.start() }
                 }

@@ -10,7 +10,7 @@ Add or drop files, pick a format (type to search the list), press **Convert**. O
 | Audio\* | MP3, WAV, FLAC, M4A, AAC, OGG, OPUS, WMA and more | MP3, WAV, FLAC, M4A, OGG, OPUS |
 | Video\* | MP4, MKV, WebM, MOV, AVI, WMV and more | MP4, MKV, WebM, MOV, AVI, GIF, or any audio format |
 
-\* Needs [ffmpeg](https://ffmpeg.org/download.html): either installed (on a Mac: `brew install ffmpeg`) or placed next to the app.
+\* Needs [ffmpeg](https://ffmpeg.org/download.html): either installed (on a Mac: `brew install ffmpeg-full`) or placed next to the app.
 Some image types, such as HEIC and RAW, rely on the codecs in Windows or macOS, or on ffmpeg.
 
 Good to know:
