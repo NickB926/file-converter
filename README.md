@@ -2,6 +2,8 @@
 
 A small app for Windows and Mac that converts images, audio and video. No installer, no Python.
 
+**[Download for Windows or Mac](https://nickb926.github.io/file-converter/)**
+
 Add or drop files, pick a format (type to search the list), press **Convert**. Originals are never changed or overwritten.
 
 | | Opens | Saves as |
