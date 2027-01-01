@@ -112,7 +112,7 @@ final class Model: ObservableObject {
     }
 
     func start() {
-        let work = items.filter { converter.whyNot($0.url, target) == nil }
+        let work = items.filter { self.converter.whyNot($0.url, self.target) == nil }
         let target = self.target, folder = self.folder, quality = Int(self.quality), converter = self.converter
         guard !busy, !work.isEmpty else { return }
         busy = true
