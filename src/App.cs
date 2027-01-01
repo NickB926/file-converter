@@ -9,13 +9,14 @@ using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 
 [assembly: AssemblyTitle("File Converter")]
 [assembly: AssemblyProduct("File Converter")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace FileConverter
 {
@@ -87,8 +88,10 @@ namespace FileConverter
         public readonly Window Window;
         readonly Converter converter = new Converter();
         readonly ObservableCollection<Item> items = new ObservableCollection<Item>();
-        readonly Button add, remove, clear, browse, same, go, open;
-        readonly ComboBox format;
+        readonly Button add, remove, clear, browse, same, go, open, format;
+        readonly Popup formatPopup;
+        readonly TextBox formatSearch;
+        readonly ListBox formatList;
         readonly ListView files;
         readonly Slider quality;
         readonly TextBox folder;
@@ -96,6 +99,8 @@ namespace FileConverter
         readonly ProgressBar progress;
         string outDir, lastResult;
         bool busy, closing;
+        string target = "png";
+        DateTime popupClosed;
 
         static Brush Solid(byte r, byte g, byte b)
         {
@@ -113,15 +118,17 @@ namespace FileConverter
 
             add = Get<Button>("Add"); remove = Get<Button>("Remove"); clear = Get<Button>("Clear");
             browse = Get<Button>("Browse"); same = Get<Button>("SameFolder"); go = Get<Button>("Go"); open = Get<Button>("Open");
-            format = Get<ComboBox>("Format"); files = Get<ListView>("Files"); quality = Get<Slider>("Quality");
+            format = Get<Button>("Format"); files = Get<ListView>("Files"); quality = Get<Slider>("Quality");
             folder = Get<TextBox>("Folder"); count = Get<TextBlock>("Count"); summary = Get<TextBlock>("Summary");
             empty = Get<TextBlock>("Empty"); progress = Get<ProgressBar>("Progress");
+
+            formatPopup = Get<Popup>("FormatPopup"); formatSearch = Get<TextBox>("FormatSearch"); formatList = Get<ListBox>("FormatList");
 
             files.ItemsSource = items;
             AddFormats("Images", Converter.ImageOut);
             AddFormats("Audio", Converter.AudioOut);
             AddFormats("Video", Converter.VideoOut);
-            format.SelectedIndex = 1;
+            SetUpFormatPicker();
             SetFolder(null);
 
             if (converter.Ffmpeg == null)
@@ -138,7 +145,6 @@ namespace FileConverter
             same.Click += delegate { SetFolder(null); };
             go.Click += delegate { if (busy) { go.IsEnabled = false; converter.Cancel(); } else Start(); };
             open.Click += delegate { if (lastResult != null) Process.Start("explorer.exe", "/select,\"" + lastResult + "\""); };
-            format.SelectionChanged += delegate { RefreshAll(); };
             files.SelectionChanged += delegate { UpdateButtons(); };
             files.KeyDown += delegate(object s, KeyEventArgs e) { if (e.Key == Key.Delete && !busy) RemoveSelected(); };
             Window.PreviewDragOver += delegate(object s, DragEventArgs e)
@@ -161,17 +167,97 @@ namespace FileConverter
             AddPaths(startFiles);
         }
 
-        string Target { get { return (string)((ComboBoxItem)format.SelectedItem).Tag; } }
-
         void AddFormats(string heading, string[] formats)
         {
-            format.Items.Add(new ComboBoxItem { Content = heading, IsEnabled = false, FontWeight = FontWeights.SemiBold });
+            formatList.Items.Add(new ListBoxItem { Content = heading, IsEnabled = false, FontWeight = FontWeights.SemiBold, Padding = new Thickness(6, 4, 6, 4) });
             foreach (string f in formats)
-                format.Items.Add(new ComboBoxItem
+            {
+                var item = new ListBoxItem
                 {
-                    Content = f.ToUpperInvariant(), Tag = f, Padding = new Thickness(16, 3, 6, 3),
+                    Content = f.ToUpperInvariant(), Tag = f,
                     IsEnabled = converter.Ffmpeg != null || !Converter.NeedsFfmpeg(f)
-                });
+                };
+                item.PreviewMouseLeftButtonUp += delegate { Choose(item); };
+                formatList.Items.Add(item);
+            }
+        }
+
+        void SetUpFormatPicker()
+        {
+            Get<TextBlock>("FormatName").Text = target.ToUpperInvariant();
+            // Clicking the button while the list is open closes it; that same click must not open it again.
+            bool justClosed = false;
+            format.PreviewMouseLeftButtonDown += delegate { justClosed = (DateTime.UtcNow - popupClosed).TotalMilliseconds < 200; };
+            format.Click += delegate
+            {
+                if (justClosed) { justClosed = false; return; }
+                formatSearch.Text = "";
+                FilterFormats();
+                formatPopup.IsOpen = true;
+            };
+            formatPopup.Opened += delegate
+            {
+                formatSearch.Focus();
+                if (formatList.SelectedItem != null) formatList.ScrollIntoView(formatList.SelectedItem);
+            };
+            formatPopup.Closed += delegate { popupClosed = DateTime.UtcNow; };
+            formatSearch.TextChanged += delegate { FilterFormats(); };
+            formatSearch.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Down) MoveChoice(1);
+                else if (e.Key == Key.Up) MoveChoice(-1);
+                else if (e.Key == Key.Enter) Choose((ListBoxItem)formatList.SelectedItem);
+                else if (e.Key == Key.Escape) { formatPopup.IsOpen = false; format.Focus(); }
+                else return;
+                e.Handled = true;
+            };
+        }
+
+        /// <summary>Shows formats matching the search box. A heading such as "audio" matches its whole group.</summary>
+        void FilterFormats()
+        {
+            string q = formatSearch.Text.Trim().TrimStart('.').ToLowerInvariant();
+            if (q == "jpeg") q = "jpg";
+            if (q == "tif") q = "tiff";
+            ListBoxItem heading = null;
+            foreach (ListBoxItem i in formatList.Items)
+            {
+                if (i.Tag == null) { heading = i; i.Visibility = Visibility.Collapsed; continue; }
+                bool show = ((string)i.Tag).Contains(q) || ((string)heading.Content).ToLowerInvariant().StartsWith(q);
+                i.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                if (show) heading.Visibility = Visibility.Visible;
+            }
+            List<ListBoxItem> choices = Choices();
+            formatList.SelectedItem = (q == "" ? choices.FirstOrDefault(i => (string)i.Tag == target) : null)
+                ?? choices.FirstOrDefault(i => ((string)i.Tag).StartsWith(q)) ?? choices.FirstOrDefault();
+            Get<TextBlock>("FormatHint").Visibility = formatSearch.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+            Get<TextBlock>("FormatNone").Visibility = formatList.Items.Cast<ListBoxItem>().Any(i => i.Visibility == Visibility.Visible)
+                ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        List<ListBoxItem> Choices()
+        {
+            return formatList.Items.Cast<ListBoxItem>()
+                .Where(i => i.Tag != null && i.IsEnabled && i.Visibility == Visibility.Visible).ToList();
+        }
+
+        void MoveChoice(int step)
+        {
+            List<ListBoxItem> choices = Choices();
+            if (choices.Count == 0) return;
+            int at = choices.IndexOf((ListBoxItem)formatList.SelectedItem) + step;
+            formatList.SelectedItem = choices[Math.Max(0, Math.Min(choices.Count - 1, at))];
+            formatList.ScrollIntoView(formatList.SelectedItem);
+        }
+
+        void Choose(ListBoxItem item)
+        {
+            if (item == null) return;
+            target = (string)item.Tag;
+            Get<TextBlock>("FormatName").Text = target.ToUpperInvariant();
+            formatPopup.IsOpen = false;
+            format.Focus();
+            RefreshAll();
         }
 
         void PickFiles()
@@ -230,7 +316,7 @@ namespace FileConverter
         {
             foreach (Item i in items)
             {
-                string why = converter.WhyNot(i.Path, Target);
+                string why = converter.WhyNot(i.Path, target);
                 i.Set(why ?? "Ready", why == null ? Grey : Red);
             }
             progress.Value = 0;
@@ -246,14 +332,14 @@ namespace FileConverter
             same.IsEnabled = !busy && outDir != null;
             clear.IsEnabled = !busy && items.Count > 0;
             remove.IsEnabled = !busy && files.SelectedItems.Count > 0;
-            go.IsEnabled = busy || items.Any(i => converter.WhyNot(i.Path, Target) == null);
+            go.IsEnabled = busy || items.Any(i => converter.WhyNot(i.Path, target) == null);
             go.Content = busy ? "Cancel" : "Convert";
             open.Visibility = !busy && lastResult != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void Start()
         {
-            string target = Target, dir = outDir;
+            string target = this.target, dir = outDir;
             int q = (int)quality.Value;
             List<Item> work = items.Where(i => converter.WhyNot(i.Path, target) == null).ToList();
             lastResult = null;

@@ -41,7 +41,46 @@
           <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="34"/>
         </Grid.ColumnDefinitions>
         <TextBlock Text="Convert to" VerticalAlignment="Center" Margin="0,0,10,0"/>
-        <ComboBox x:Name="Format" Grid.Column="1" Padding="8,6" MaxDropDownHeight="420"/>
+        <Button x:Name="Format" Grid.Column="1" Padding="10,7" AutomationProperties.Name="Format">
+          <DockPanel Width="128">
+            <TextBlock DockPanel.Dock="Right" Text="&#x25BE;" Foreground="#5B6472"/>
+            <TextBlock x:Name="FormatName"/>
+          </DockPanel>
+        </Button>
+        <Popup x:Name="FormatPopup" PlacementTarget="{Binding ElementName=Format}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+          <Border Width="210" Background="White" BorderBrush="#CDD2DA" BorderThickness="1" CornerRadius="5" Padding="6" Margin="0,2,0,0">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                <TextBox x:Name="FormatSearch" Padding="5,5" BorderBrush="#CDD2DA" AutomationProperties.Name="Search formats"/>
+                <TextBlock x:Name="FormatHint" Text="Search formats" Foreground="#5B6472" Margin="10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+              </Grid>
+              <TextBlock x:Name="FormatNone" DockPanel.Dock="Top" Text="No matching format" Foreground="#5B6472" Margin="8,6" Visibility="Collapsed"/>
+              <ListBox x:Name="FormatList" BorderThickness="0" MaxHeight="330" Focusable="False"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem">
+                    <Setter Property="Focusable" Value="False"/>
+                    <Setter Property="Padding" Value="16,4,6,4"/>
+                    <Setter Property="Template">
+                      <Setter.Value>
+                        <ControlTemplate TargetType="ListBoxItem">
+                          <Border x:Name="b" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                          </Border>
+                          <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#EEF1F6"/></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="b" Property="Background" Value="#D5E1FB"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#6B7482"/></Trigger>
+                          </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                      </Setter.Value>
+                    </Setter>
+                  </Style>
+                </ListBox.ItemContainerStyle>
+              </ListBox>
+            </DockPanel>
+          </Border>
+        </Popup>
         <TextBlock Grid.Column="2" Text="Quality" VerticalAlignment="Center" Margin="24,0,10,0"
                    ToolTip="Higher looks or sounds better but makes bigger files. Ignored by lossless formats such as PNG and WAV."/>
         <Slider x:Name="Quality" Grid.Column="3" Minimum="1" Maximum="100" Value="90" VerticalAlignment="Center"
